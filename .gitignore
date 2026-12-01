@@ -1,0 +1,31 @@
+# Secrets and host-local configuration
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+# Runtime data and exports
+Vaultwarden/guac-initdb/
+Vaultwarden/*-data/
+data/
+backups/
+*.sqlite*
+*.db
+*.sql
+!Vaultwarden/initdb/*.sql
+*.log
+# Python / Jupyter
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,93 +1,101 @@
-version: '3.8'
+name: portfolio-lab
 
 services:
-  # Serviço Vaultwarden
   vaultwarden:
-    image: vaultwarden/server:latest
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
-    volumes:
-      - /opt/your-stack-name/vw-data:/data
+    image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+    restart: unless-stopped
     environment:
-      ADMIN_TOKEN: /run/secrets/vw_admin_token # Token de administração do Vaultwarden
-    secrets:
-      - vw_admin_token
-    networks:
-      - your_stack_net
-    ports: # Descomente e ajuste as portas se não usar proxy reverso
-      - "8080:80"
+      DOMAIN: ${VAULTWARDEN_DOMAIN:-http://localhost:8080}
+      SIGNUPS_ALLOWED: "false"
+      INVITATIONS_ALLOWED: "false"
+      ADMIN_TOKEN_FILE: /run/secrets/vw_admin_token
+    secrets: [vw_admin_token]
+    volumes: ["vw-data:/data"]
+    networks: [vault]
+    ports: ["127.0.0.1:8080:80"]
 
-  # Serviço de Banco de Dados PostgreSQL para Guacamole
   guacamole-db:
-    image: postgres:13
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
     environment:
       POSTGRES_DB: guacamole_db
-      POSTGRES_USER: guacamole_user
-      POSTGRES_PASSWORD_FILE: /run/secrets/guac_postgres_password # Senha do usuário DB
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/guac_postgres_admin_password
     volumes:
-      - /opt/your-stack-name/guac-db-data:/var/lib/postgresql/data
-      - /opt/your-stack-name/guac-initdb:/docker-entrypoint-initdb.d # Inicialização do schema
-    secrets:
-      - guac_postgres_password
-    networks:
-      - your_stack_net
+      - guac-db-data:/var/lib/postgresql/data
+      - type: bind
+        source: ./guac-initdb/001-initdb.sql
+        target: /docker-entrypoint-initdb.d/001-initdb.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./initdb/002-create-app.sql:/docker-entrypoint-initdb.d/002-create-app.sql:ro
+    secrets: [guac_postgres_admin_password, guac_postgres_password]
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d guacamole_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  # Serviço Guacamole
+  guacd:
+    image: guacamole/guacd:1.6.0@sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f
+    restart: unless-stopped
+    networks: [remote]
+
   guacamole:
-    image: guacamole/guacamole:latest
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
+    image: guacamole/guacamole:1.6.0@sha256:f344085e618bb05e22b964b0208dbd06d3468275bac70206f93805245e067b40
+    restart: unless-stopped
     environment:
-      GUAC_HOME: /opt/guacamole/home
-      # Variável de ambiente para a senha de bind LDAP, lida do Docker Secret
-      LDAP_SEARCH_BIND_PASSWORD: /run/secrets/guac_ldap_bind_password
+      GUACD_HOSTNAME: guacd
+      GUACAMOLE_HOME: /etc/guacamole
+      POSTGRESQL_ENABLED: "true"
+      POSTGRESQL_HOSTNAME: guacamole-db
+      POSTGRESQL_DATABASE: guacamole_db
+      POSTGRESQL_USERNAME: guacamole_user
+      POSTGRESQL_PASSWORD_FILE: /run/secrets/guac_postgres_password
+      LDAP_ENABLED: "false"
     volumes:
-      - /opt/your-stack-name/guac-conf:/opt/guacamole/home # Arquivo guacamole.properties
-      - /opt/your-stack-name/guac-drive:/guacd-drive
-      - /opt/your-stack-name/guac-recordings:/recordings
-    secrets:
-      - guac_ldap_bind_password
-    networks:
-      - your_stack_net
-    ports: # Descomente e ajuste as portas se não usar proxy reverso
-      - "8081:8080"
+      - ./guacamole.properties:/etc/guacamole/guacamole.properties:ro
+    secrets: [guac_postgres_password]
+    depends_on:
+      guacamole-db:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+    networks: [database, remote]
+    ports: ["127.0.0.1:8081:8080"]
 
-  # Serviço Portainer
   portainer:
-    image: portainer/portainer-ce:latest
-    command: -H unix:///var/run/docker.sock --tlsskipverify --admin-password-file /run/secrets/portainer_admin_password
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: on-failure
+    image: portainer/portainer-ce:2.45.4@sha256:18616fff2998f8ca0e8ebe7f028658ae1682859cf43f212f81a849c1093ad639
+    profiles: [management]
+    restart: unless-stopped
+    command: ["-H", "unix:///var/run/docker.sock", "--admin-password-file", "/run/secrets/portainer_admin_password"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /opt/your-stack-name/portainer-data:/data
-    secrets:
-      - portainer_admin_password
-    networks:
-      - your_stack_net
-    ports: # Descomente e ajuste as portas se não usar proxy reverso
-      - "9000:9000"
+      - portainer-data:/data
+    secrets: [portainer_admin_password]
+    networks: [management]
+    ports: ["127.0.0.1:9443:9443"]
 
 secrets:
   vw_admin_token:
-    external: true
+    file: ./secrets/vw_admin_token
   guac_postgres_password:
-    external: true
-  guac_ldap_bind_password:
-    external: true
+    file: ./secrets/guac_postgres_password
+  guac_postgres_admin_password:
+    file: ./secrets/guac_postgres_admin_password
   portainer_admin_password:
-    external: true
+    file: ./secrets/portainer_admin_password
 
 networks:
-  your_stack_net:
-    external: true
+  vault:
+  database:
+    internal: true
+  remote:
+  management:
+
+volumes:
+  vw-data:
+  guac-db-data:
+  portainer-data:
