@@ -1,5 +1,5 @@
 # Direct dependencies; exercised with CPython 3.14.9 (see docs/joinville.md).
-requests==2.32.5
+requests==2.33.0
 pandas==2.3.3
 numpy==2.3.5
 matplotlib==3.10.7
