@@ -6,7 +6,7 @@
 
 Exemplo de estudo para **um host com containers Linux e Docker Compose v2**, não uma instalação de produção. Vaultwarden guarda cofres compatíveis com clientes Bitwarden; Guacamole oferece acesso remoto pelo navegador; Portainer gerencia o Docker e é opcional.
 
-> **Limite de validação:** revisão estática, validação pelo JSON Schema oficial do Compose e conferência dos manuais/imagens em 01/12/2026. Docker não está disponível no ambiente da revisão. Nenhum container, bootstrap SQL em banco real, autenticação, sessão remota, TLS ou restauração foi testado aqui.
+> **Limite de validação:** revisão estática, validação pelo JSON Schema oficial do Compose e conferência dos manuais/imagens em 01/12/2026. Docker não está disponível no ambiente local da revisão. A [CI](https://github.com/inayan60/PersonalPortifolio/actions/workflows/validate.yml) também verifica `docker compose config --quiet`, sem iniciar serviços. Nenhum container, bootstrap SQL em banco real, autenticação, sessão remota, TLS ou restauração foi testado aqui.
 
 ## Arquitetura e fronteiras
 
