@@ -59,7 +59,7 @@ def main():
             if not target.startswith(("https://", "http://", "#")):
                 assert (path.parent / target.split("#")[0]).exists(), f"Broken link: {path.name} -> {target}"
     print("OK example security policy + local documentation links")
-    print("Not run: Docker/Compose CLI, deployment, live API, TLS, LDAP, restore")
+    print("Not performed by this validator: Docker/Compose CLI, deployment, live API, TLS, LDAP, restore")
 
 
 if __name__ == "__main__":
